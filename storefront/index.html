@@ -37,7 +37,9 @@ header a:focus-visible{outline-color:var(--lime)}
 <dialog id="detail" aria-labelledby="detail-title"><form method="dialog"><button class="close" aria-label="Close listing">Close</button></form><div id="detail-body"></div></dialog>
 <template id="card"><article class="card"><div class="art"></div><div class="body"><span class="tag"></span><h3></h3><p class="price"></p><p class="muted"></p><div class="actions"><button type="button">View details</button></div></div></article></template>
 <script>
-const whatsappNumber = ""; // Set the business number in international format, digits only.
+// Use the public business contacts customers should see.
+const whatsappNumber = ""; // International digits only, e.g. 41 followed by the Swiss number without its leading zero.
+const facebookPageUrl = ""; // Public Gwels N’ Luxus Facebook Page URL.
 const listings = [
   {id:"morganite-ring",type:"Rings",name:"Morganite Halo Ring",price:1570,spec:"18k pink gold · 3.150 ct morganite · 0.920 ct natural diamonds"},
   {id:"ruby-bracelet",type:"Bracelets",name:"Ruby and Diamond Bracelet",price:2390,spec:"18k white gold · 3.00 ct natural ruby · 3.00 ct natural diamonds · 18 cm · 8.20 g"},
@@ -70,11 +72,16 @@ function showPhoto(container, listing) {
   img.addEventListener("error", () => container.replaceChildren(listing.type), {once:true});
   container.replaceChildren(img);
 }
-function copyRequestButton(listing) {
-  const button = create("button",listing.inStock ? "Copy purchase request" : "Copy inquiry","primary");
+function listingRequestAction(listing) {
   const message = listing.inStock
     ? "Hi, I'd like to buy the " + listing.name + " (" + money.format(listing.price) + "). Could you confirm availability and payment details?"
     : "Hi, I'm interested in the " + listing.name + " (" + money.format(listing.price) + "). Is it available for pre-order?";
+  if (whatsappNumber) {
+    const link = create("a",listing.inStock ? "Buy via WhatsApp" : "Inquire on WhatsApp","action primary");
+    link.href = "https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent(message);
+    return link;
+  }
+  const button = create("button",listing.inStock ? "Copy purchase request" : "Copy inquiry","primary");
   button.type = "button";
   button.addEventListener("click",async () => {
     try {
@@ -115,12 +122,7 @@ function openListing(listing) {
       link.select();
     }
   });
-  if (whatsappNumber) {
-    const contact = create("a","Check availability on WhatsApp","action primary");
-    contact.href = "https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent("Hi, is the " + listing.name + " available for pre-order?");
-    actions.append(contact);
-  }
-  actions.append(copyRequestButton(listing),share);
+  actions.append(listingRequestAction(listing),share);
   $("detail-body").replaceChildren(title,art,create("p",money.format(listing.price),"price"),create("p",listing.spec),create("p",listing.inStock ? "In stock" : availability,"muted"),actions);
   if (!detail.open) detail.showModal();
 }
@@ -141,7 +143,7 @@ function render() {
     const button = card.querySelector("button");
     button.setAttribute("aria-label","View " + item.name);
     button.addEventListener("click",() => openListing(item));
-    card.querySelector(".actions").append(copyRequestButton(item));
+    card.querySelector(".actions").append(listingRequestAction(item));
     return card;
   }));
   if (!matches.length) $("grid").append(create("p","No jewelry matches your search."));
@@ -159,6 +161,11 @@ for (const type of ["All jewelry",...new Set(listings.map(item => item.type))]) 
 $("search").addEventListener("input",render);
 $("sort").addEventListener("change",render);
 detail.addEventListener("close",() => opener?.focus());
+if (facebookPageUrl) {
+  const link = create("a","Facebook Page");
+  link.href = facebookPageUrl;
+  document.querySelector("header nav").append(link);
+}
 render();
 const selected = listings.find(item => item.id === new URLSearchParams(location.search).get("piece"));
 if (selected) openListing(selected);
