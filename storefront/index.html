@@ -33,20 +33,21 @@ header a:focus-visible{outline-color:var(--lime)}
 <p id="count" class="count" role="status"></p>
 <div id="grid" class="grid"></div>
 </main>
-<footer>GwelsNLuxus � Switzerland</footer>
+<footer>GwelsNLuxus · Switzerland</footer>
 <dialog id="detail" aria-labelledby="detail-title"><form method="dialog"><button class="close" aria-label="Close listing">Close</button></form><div id="detail-body"></div></dialog>
-<template id="card"><article class="card"><div class="art"></div><div class="body"><span class="tag"></span><h3></h3><p class="price"></p><p class="muted"></p><button type="button">View details</button></div></article></template>
+<template id="card"><article class="card"><div class="art"></div><div class="body"><span class="tag"></span><h3></h3><p class="price"></p><p class="muted"></p><div class="actions"><button type="button">View details</button></div></div></article></template>
 <script>
 const whatsappNumber = ""; // Set the business number in international format, digits only.
 const listings = [
-  {id:"morganite-ring",type:"Rings",name:"Morganite Halo Ring",price:1570,spec:"18k pink gold � 3.150 ct morganite � 0.920 ct natural diamonds"},
-  {id:"ruby-bracelet",type:"Bracelets",name:"Ruby and Diamond Bracelet",price:2390,spec:"18k white gold � 3.00 ct natural ruby � 3.00 ct natural diamonds � 18 cm � 8.20 g"},
-  {id:"sapphire-necklace",type:"Necklaces",name:"Sapphire and Diamond Necklace",price:1950,spec:"18k white gold � 5.600 ct natural sapphire � 0.500 ct natural diamonds � 45 cm adjustable � 7.70 g"},
-  {id:"diamond-design-ring",type:"Rings",name:"Diamond Design Ring",price:1190,spec:"18k gold � 0.500 ct natural diamonds � free size � 6.40 g"},
-  {id:"diamond-pendant",type:"Pendants",name:"Pink Gold Diamond Pendant",price:640,spec:"18k pink gold � 0.240 ct natural diamonds � 18 mm wide � 2.80 g"}
+  {id:"morganite-ring",type:"Rings",name:"Morganite Halo Ring",price:1570,spec:"18k pink gold · 3.150 ct morganite · 0.920 ct natural diamonds"},
+  {id:"ruby-bracelet",type:"Bracelets",name:"Ruby and Diamond Bracelet",price:2390,spec:"18k white gold · 3.00 ct natural ruby · 3.00 ct natural diamonds · 18 cm · 8.20 g"},
+  {id:"sapphire-necklace",type:"Necklaces",name:"Sapphire and Diamond Necklace",price:1950,spec:"18k white gold · 5.600 ct natural sapphire · 0.500 ct natural diamonds · 45 cm adjustable · 7.70 g"},
+  {id:"diamond-design-ring",type:"Rings",name:"Diamond Design Ring",price:1190,spec:"18k gold · 0.500 ct natural diamonds · free size · 6.40 g"},
+  {id:"diamond-pendant",type:"Pendants",name:"Pink Gold Diamond Pendant",price:640,spec:"18k pink gold · 0.240 ct natural diamonds · 18 mm wide · 2.80 g"}
 ]; // Add a photo URL as image on each listing.
 const $ = id => document.getElementById(id);
 const money = new Intl.NumberFormat("de-CH",{style:"currency",currency:"CHF",maximumFractionDigits:0});
+// Set inStock: true only after verifying the piece is on hand.
 const availability = "Pre-order, subject to availability";
 const detail = $("detail");
 let category = "All jewelry";
@@ -68,6 +69,27 @@ function showPhoto(container, listing) {
   img.loading = "lazy";
   img.addEventListener("error", () => container.replaceChildren(listing.type), {once:true});
   container.replaceChildren(img);
+}
+function copyRequestButton(listing) {
+  const button = create("button",listing.inStock ? "Copy purchase request" : "Copy inquiry","primary");
+  const message = listing.inStock
+    ? "Hi, I'd like to buy the " + listing.name + " (" + money.format(listing.price) + "). Could you confirm availability and payment details?"
+    : "Hi, I'm interested in the " + listing.name + " (" + money.format(listing.price) + "). Is it available for pre-order?";
+  button.type = "button";
+  button.addEventListener("click",async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      button.textContent = "Message copied";
+    } catch {
+      const field = create("input","");
+      field.value = message;
+      field.readOnly = true;
+      field.setAttribute("aria-label","Copy this message");
+      button.replaceWith(field);
+      field.select();
+    }
+  });
+  return button;
 }
 function openListing(listing) {
   opener = document.activeElement;
@@ -98,8 +120,8 @@ function openListing(listing) {
     contact.href = "https://wa.me/" + whatsappNumber + "?text=" + encodeURIComponent("Hi, is the " + listing.name + " available for pre-order?");
     actions.append(contact);
   }
-  actions.append(share);
-  $("detail-body").replaceChildren(title,art,create("p",money.format(listing.price),"price"),create("p",listing.spec),create("p",availability,"muted"),actions);
+  actions.append(copyRequestButton(listing),share);
+  $("detail-body").replaceChildren(title,art,create("p",money.format(listing.price),"price"),create("p",listing.spec),create("p",listing.inStock ? "In stock" : availability,"muted"),actions);
   if (!detail.open) detail.showModal();
 }
 function render() {
@@ -112,13 +134,14 @@ function render() {
   $("grid").replaceChildren(...matches.map(item => {
     const card = $("card").content.cloneNode(true);
     showPhoto(card.querySelector(".art"),item);
-    card.querySelector(".tag").textContent = "Pre-order";
+    card.querySelector(".tag").textContent = item.inStock ? "In stock" : "Pre-order";
     card.querySelector("h3").textContent = item.name;
     card.querySelector(".price").textContent = money.format(item.price);
     card.querySelector(".muted").textContent = item.spec;
     const button = card.querySelector("button");
     button.setAttribute("aria-label","View " + item.name);
     button.addEventListener("click",() => openListing(item));
+    card.querySelector(".actions").append(copyRequestButton(item));
     return card;
   }));
   if (!matches.length) $("grid").append(create("p","No jewelry matches your search."));
